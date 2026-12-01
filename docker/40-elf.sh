@@ -1,7 +1,9 @@
 #!/bin/sh
+
 # Runs once when the container starts (nginx runs every script in
 # /docker-entrypoint.d/). It writes a tiny JSON file describing THIS
 # container, so the web page can show which copy of the app answered.
+
 ELF="$(hostname)"
 ZONE="unknown"
 RUNTIME="Docker"
@@ -25,4 +27,5 @@ fi
 printf '{"elf":"%s","zone":"%s","runtime":"%s","started":"%s"}\n' \
   "$ELF" "$ZONE" "$RUNTIME" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   > /usr/share/nginx/html/elf.json
+
 echo "40-elf.sh: this container is elf $ELF ($RUNTIME, zone $ZONE)"
