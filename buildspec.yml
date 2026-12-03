@@ -27,5 +27,6 @@ phases:
           kubectl rollout status deployment/sleigh-list --timeout=180s
         fi
 artifacts:
-  - imagedefinitions.json
+  files:
+    - imagedefinitions.json
  
