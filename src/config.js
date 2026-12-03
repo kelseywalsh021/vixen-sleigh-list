@@ -9,7 +9,7 @@ export const API_URL = "https://f7cyii74ud.execute-api.us-west-2.amazonaws.com/p
 
 // The banner shown at the top of the page. Change it, push it,
 // and watch your pipeline deliver it (Capstone 2).
-export const BANNER = "Reindeers get ready, its time for Christmas!";
+export const BANNER = "Ho Ho Ho, Merry Christmas! Lets get ready to deliver gifts!";
 
 // Your team name (shown in the header).
 export const TEAM = "Team Vixen";
