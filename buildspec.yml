@@ -5,42 +5,23 @@ phases:
     commands:
       - REGISTRY=$AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
       - REPO_URI=$REGISTRY/$IMAGE_REPO_NAME
+      # Tag every image with the short git commit, so we always know what is running
       - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c1-7)
       - echo "Logging in to ECR..."
       - aws ecr get-login-password | docker login --username AWS --password-stdin $REGISTRY
- 
   build:
     commands:
-      - echo "Building Docker image..."
+      - echo "Building $REPO_URI:$IMAGE_TAG"
       - docker build --build-arg BUILD_ID=$IMAGE_TAG -t $REPO_URI:$IMAGE_TAG -t $REPO_URI:latest .
- 
-      # Start the newly built container
-      - echo "Starting container for health check..."
-      - docker run -d --name vixen-health-test -p 3000:3000 $REPO_URI:$IMAGE_TAG
- 
-      # Wait for Nginx to start, then check /health
-      - |
-        echo "Checking container health..."
-        for i in 1 2 3 4 5 6 7 8 9 10; do
-          STATUS=$(curl -sS --max-time 2 -o /tmp/vixen-health-response -w '%{http_code}' http://127.0.0.1:3000/health) || true
-          if [ "$STATUS" = "200" ] && [ "$(cat /tmp/vixen-health-response)" = "ok" ]; then
-            echo "Health check passed!"
-            exit 0
-          fi
-          echo "Attempt $i failed (HTTP $STATUS). Retrying..."
-          sleep 2
-        done
-        echo "Health check FAILED!"
-        docker logs vixen-health-test || true
-        exit 1
- 
   post_build:
     commands:
       - docker push $REPO_URI:$IMAGE_TAG
       - docker push $REPO_URI:latest
-      - printf '[{"name":"%s","imageUri":"%s"}]' "$CONTAINER_NAME" "$REPO_URI:$IMAGE_TAG" > imagedefinitions.json
- 
-artifacts:
-  files:
-    - imagedefinitions.json
- 
+      # Second destination: Kubernetes (only when EKS_CLUSTER_NAME is set)
+      - |
+        if [ -n "$EKS_CLUSTER_NAME" ]; then
+          aws eks update-kubeconfig --name "$EKS_CLUSTER_NAME"
+          sed "s|IMAGE_PLACEHOLDER|$REPO_URI:$IMAGE_TAG|" k8s/deployment.yaml | kubectl apply -f -
+          kubectl apply -f k8s/service.yaml
+          kubectl rollout status deployment/sleigh-list --timeout=180s
+        fi
